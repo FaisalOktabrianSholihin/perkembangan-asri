@@ -2,43 +2,44 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AsriDataService;
+use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 
 class AsriController extends Controller
 {
-    private function load(): array
-    {
-        return json_decode(file_get_contents(resource_path('data/asri.json')), true);
-    }
+    public function __construct(private readonly AsriDataService $asriDataService) {}
 
-    public function index()
+    public function index(): View
     {
-        $d = $this->load();
+        $data = $this->asriDataService->getDashboardData();
 
         return view('landing', [
-            'total'   => $d['total'],
-            'divisi'  => collect($d['divisi'])->sortByDesc('pct')->values(),
-            'modules' => $d['modules'],
-            'ins'     => $d['insight'],
+            'total' => $data['total'],
+            'divisi' => $data['divisi'],
+            'modules' => $data['modules'],
+            'ins' => $data['insight'],
         ]);
     }
 
-    // Halaman laporan khusus cetak / simpan PDF.
-    // ?divisi=Nama  -> hanya satu divisi | ?lengkap=1 -> sertakan daftar modul tidak digunakan
-    public function laporan(Request $r)
+    /**
+     * Halaman laporan khusus cetak / simpan PDF.
+     * ?divisi=Nama -> hanya satu divisi | ?lengkap=1 -> sertakan daftar modul tidak digunakan.
+     */
+    public function laporan(Request $request): View
     {
-        $d = $this->load();
-        $divisi = collect($d['divisi'])->sortByDesc('pct')->values();
-        $pilih = $r->query('divisi');
+        $data = $this->asriDataService->getDashboardData();
+        $divisi = $data['divisi'];
+        $pilih = $request->query('divisi');
 
         return view('laporan', [
-            'total'   => $d['total'],
-            'divisi'  => $divisi,
-            'tampil'  => $pilih ? $divisi->where('name', $pilih)->values() : $divisi,
-            'modules' => $d['modules'],
-            'ins'     => $d['insight'],
-            'lengkap' => $r->boolean('lengkap'),
-            'pilih'   => $pilih,
+            'total' => $data['total'],
+            'divisi' => $divisi,
+            'tampil' => is_string($pilih) && $pilih !== '' ? $divisi->where('name', $pilih)->values() : $divisi,
+            'modules' => $data['modules'],
+            'ins' => $data['insight'],
+            'lengkap' => $request->boolean('lengkap'),
+            'pilih' => is_string($pilih) && $pilih !== '' ? $pilih : null,
         ]);
     }
 }

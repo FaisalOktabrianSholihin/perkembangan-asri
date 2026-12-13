@@ -6,7 +6,7 @@
 <style>
 @page{size:A4;margin:14mm 12mm}
 *{box-sizing:border-box}body{font-family:"Segoe UI",Arial,sans-serif;font-size:11px;color:#1b2430;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.tool{position:sticky;top:0;background:#0e5a37;color:#fff;padding:10px 20px;display:flex;gap:14px;align-items:center;font-size:13px}
+.tool{position:sticky;top:0;background:#0e5a37;color:#fff;padding:10px 20px;display:flex;gap:14px;align-items:center;font-size:13px;flex-wrap:wrap}
 .tool button,.tool a{background:#8dc63f;color:#0b3d24;border:0;border-radius:6px;padding:7px 16px;font-weight:700;cursor:pointer;text-decoration:none;font-size:13px}.tool a.o{background:#fff}
 .page{max-width:190mm;margin:0 auto;padding:12px}
 .kop{display:flex;align-items:center;gap:16px;border-bottom:3px solid #46a94c;padding-bottom:10px;margin-bottom:14px}.kop img{height:52px}
@@ -29,6 +29,9 @@ tr,.blk{break-inside:avoid}.dv{break-before:page}.dv:first-of-type{break-before:
   <button onclick="window.print()">⎙ Cetak / Simpan sebagai PDF</button>
   <a class="o" href="{{ route('laporan', array_filter(['divisi'=>$pilih, 'lengkap'=>$lengkap?null:1])) }}">{{ $lengkap ? 'Versi ringkas' : 'Sertakan daftar modul tidak digunakan' }}</a>
   <a class="o" href="{{ route('asri') }}">← Kembali</a>
+  @auth
+    <a class="o" href="{{ route('kelola.index') }}">✎ Kelola Modul</a>
+  @endauth
   <span>Pada dialog cetak, pilih “Save as PDF” dan aktifkan “Background graphics”.</span>
 </div>
 <div class="page">
@@ -54,32 +57,47 @@ tr,.blk{break-inside:avoid}.dv{break-before:page}.dv:first-of-type{break-before:
   <tr><td></td><td><b>TOTAL</b></td><td class="n"><b>{{ $total['used'] }}</b></td><td class="n"><b>{{ $total['unused'] }}</b></td><td class="n"><b>{{ $total['update'] }}</b></td><td class="n"><b>{{ $total['total'] }}</b></td><td><b>{{ number_format($total['pct'],1,',','.') }}%</b></td></tr></table>
 
   <h2>Catatan Utama</h2>
-  <div class="note">Divisi dengan penggunaan di bawah 50%: <b>{{ implode(', ', $ins['low']) }}</b>.</div>
+  <div class="note">Divisi dengan penggunaan di bawah 50%: <b>{{ count($ins['low']) ? implode(', ', $ins['low']) : 'Tidak ada' }}</b>.</div>
   <div class="note">{{ $ins['sipas'] }} modul tidak digunakan karena digantikan SIPAS; {{ $ins['ti'] }} modul menu File digunakan oleh TI.</div>
   <div class="note">Modul butuh update ({{ count($ins['update']) }}):
-    @foreach($ins['update'] as $u){{ $u['div'] }} – {{ $u['nama'] }}{{ $u['ket'] ? ' ('.$u['ket'].')' : '' }}{{ !$loop->last ? '; ' : '.' }}@endforeach</div>
+    @if(count($ins['update']))
+      @foreach($ins['update'] as $u){{ $u['div'] }} – {{ $u['nama'] }}{{ $u['ket'] ? ' ('.$u['ket'].')' : '' }}{{ !$loop->last ? '; ' : '.' }}@endforeach
+    @else
+      Tidak ada.
+    @endif
+  </div>
   @endunless
 
   @foreach($tampil as $d)
   <section class="dv">
     <h2>Divisi {{ $d['name'] }} — {{ number_format($d['pct'],1,',','.') }}% digunakan ({{ $d['used'] }} dari {{ $d['total'] }} modul)</h2>
+    @php $divMenus = $modules[$d['name']] ?? []; @endphp
+    @if(count($divMenus))
     <table><tr><th>Menu / Sistem Utama</th><th class="n">Digunakan</th><th class="n">Tidak</th><th class="n">Update</th><th class="n">Total</th><th>% Digunakan</th></tr>
-    @foreach($modules[$d['name']] as $m)
-      @php $it = collect($m['items']); $u = $it->where(1,'Digunakan')->count(); @endphp
-      <tr><td>{{ $m['menu'] }}</td><td class="n ok">{{ $u }}</td><td class="n no">{{ $it->where(1,'Tidak Digunakan')->count() }}</td><td class="n up">{{ $it->where(1,'Butuh Update')->count() }}</td><td class="n">{{ $it->count() }}</td>
-      <td><span class="pb"><i style="width:{{ $u/$it->count()*100 }}%"></i></span>{{ number_format($u/$it->count()*100,0) }}%</td></tr>
+    @foreach($divMenus as $m)
+      @php
+        $it = collect($m['items']);
+        $cnt = $it->count();
+        $u = $it->where('status', 'Digunakan')->count();
+        $pctMenu = $cnt > 0 ? ($u / $cnt) * 100 : 0;
+      @endphp
+      <tr><td>{{ $m['menu'] }}</td><td class="n ok">{{ $u }}</td><td class="n no">{{ $it->where('status', 'Tidak Digunakan')->count() }}</td><td class="n up">{{ $it->where('status', 'Butuh Update')->count() }}</td><td class="n">{{ $cnt }}</td>
+      <td><span class="pb"><i style="width:{{ $pctMenu }}%"></i></span>{{ number_format($pctMenu,0) }}%</td></tr>
     @endforeach</table>
     @php
-      $rows = collect($modules[$d['name']])->flatMap(fn($m) => collect($m['items'])->map(fn($i) => [$m['menu'], ...$i]))
+      $rows = collect($divMenus)->flatMap(fn($m) => collect($m['items'])->map(fn($i) => [$m['menu'], $i['name'], $i['status'], $i['notes']]))
               ->filter(fn($r) => $r[2] === 'Butuh Update' || ($lengkap && $r[2] === 'Tidak Digunakan'));
     @endphp
     @if($rows->count())
     <table style="margin-top:8px"><tr><th>Menu</th><th>Modul</th><th>Status</th><th>Keterangan</th></tr>
     @foreach($rows as $r)<tr><td>{{ $r[0] }}</td><td>{{ $r[1] }}</td><td class="{{ $r[2]==='Butuh Update'?'up':'no' }}">{{ $r[2] }}</td><td>{{ $r[3] }}</td></tr>@endforeach</table>
     @endif
+    @else
+    <p style="color:#64748b">Belum ada modul terdaftar pada divisi ini.</p>
+    @endif
   </section>
   @endforeach
-  <p class="foot">Sumber data: ASRI.xlsx (Ringkasan Modul per Divisi &amp; Master Data Modul).</p>
+  <p class="foot">Sumber data: Database ASRI (basis awal ASRI.xlsx — Ringkasan Modul per Divisi &amp; Master Data Modul).</p>
 </div>
 </body>
 </html>
