@@ -20,6 +20,7 @@ tr,.blk{break-inside:avoid}.dv{break-before:page}.dv:first-of-type{break-before:
 .pb{display:inline-block;width:70px;height:7px;background:#e3ece5;border-radius:4px;vertical-align:middle;margin-right:5px;overflow:hidden}.pb i{display:block;height:100%;background:#2fa04f}
 .no{color:#b42323}.up{color:#946300}.ok{color:#1d7a3d}
 .note{margin:6px 0;padding:6px 10px;background:#fff8e6;border-left:3px solid #e0a21b}
+.progress-chart{width:100%;height:auto;display:block}
 .foot{margin-top:18px;color:#64748b;font-size:10px;border-top:1px solid #dce8df;padding-top:6px}
 @media print{.tool{display:none}.page{padding:0;max-width:none}}
 </style>
@@ -46,6 +47,18 @@ tr,.blk{break-inside:avoid}.dv{break-before:page}.dv:first-of-type{break-before:
     <div><b>{{ $total['unused'] }}</b><span>Tidak Digunakan</span></div>
     <div><b>{{ $total['update'] }}</b><span>Butuh Update</span></div>
   </div>
+
+  @unless($pilih)
+  <h2>Progres Mingguan</h2>
+  <div class="blk" style="border:1px solid #dce8df;border-radius:6px;padding:6px">@include('partials.progress-chart', ['chart' => $progress['chart']])</div>
+  <table style="margin-top:6px"><tr><th>Laporan</th><th>Tanggal</th><th>Judul</th><th class="n">Modul Diupdate</th><th class="n">Digunakan</th><th class="n">%</th><th class="n">Δ</th></tr>
+  @foreach(array_reverse($progress['reports']) as $r)
+  <tr><td><b>{{ $r['label'] }}</b></td><td>{{ $r['date_label'] }}</td><td>{{ $r['title'] }}</td><td class="n">{{ $r['is_baseline'] ? '–' : $r['item_count'] }}</td><td class="n">{{ $r['used'] }}/{{ $r['total'] }}</td><td class="n"><b>{{ number_format($r['pct'],1,',','.') }}%</b></td>
+  <td class="n {{ $r['delta'] > 0 ? 'ok' : ($r['delta'] < 0 ? 'no' : '') }}">{{ $r['is_baseline'] ? '–' : ($r['delta'] > 0 ? '+' : '').number_format($r['delta'],1,',','.') }}</td></tr>
+  @endforeach
+  </table>
+  <div class="note">Sejak Data Awal ({{ number_format($progress['summary']['base_pct'],1,',','.') }}%) penggunaan modul kini {{ number_format($progress['summary']['now_pct'],1,',','.') }}% — {{ $progress['summary']['delta'] >= 0 ? 'naik' : 'turun' }} {{ number_format(abs($progress['summary']['delta']),1,',','.') }} poin ({{ $progress['summary']['used_delta'] >= 0 ? '+' : '' }}{{ $progress['summary']['used_delta'] }} modul digunakan).</div>
+  @endunless
 
   @unless($pilih)
   <h2>Perbandingan Divisi</h2>

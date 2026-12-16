@@ -3,12 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Services\AsriDataService;
+use App\Services\ProgressReportService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 
 class AsriController extends Controller
 {
-    public function __construct(private readonly AsriDataService $asriDataService) {}
+    public function __construct(
+        private readonly AsriDataService $asriDataService,
+        private readonly ProgressReportService $progressReportService,
+    ) {}
 
     public function index(): View
     {
@@ -19,6 +23,7 @@ class AsriController extends Controller
             'divisi' => $data['divisi'],
             'modules' => $data['modules'],
             'ins' => $data['insight'],
+            'progress' => $this->progressReportService->getTimeline(),
         ]);
     }
 
@@ -38,6 +43,7 @@ class AsriController extends Controller
             'tampil' => is_string($pilih) && $pilih !== '' ? $divisi->where('name', $pilih)->values() : $divisi,
             'modules' => $data['modules'],
             'ins' => $data['insight'],
+            'progress' => $this->progressReportService->getTimeline(),
             'lengkap' => $request->boolean('lengkap'),
             'pilih' => is_string($pilih) && $pilih !== '' ? $pilih : null,
         ]);

@@ -16,6 +16,7 @@
   <span>Paparan Perkembangan Implementasi · Direksi &amp; Komisaris Utama</span>
   <div class="top-actions">
     @auth
+      <a class="btn alt" href="{{ route('kelola.reports.index') }}">📈 Laporan Mingguan</a>
       <a class="btn alt" href="{{ route('kelola.index') }}">✎ Kelola Modul</a>
     @endauth
     <a class="btn" href="{{ route('laporan') }}" target="_blank">⎙ Cetak Laporan PDF</a>
@@ -45,6 +46,70 @@
         <div class="kpi ok"><b>{{ $total['used'] }}</b><span>Digunakan</span></div>
         <div class="kpi no"><b>{{ $total['unused'] }}</b><span>Tidak Digunakan</span></div>
         <div class="kpi up"><b>{{ $total['update'] }}</b><span>Butuh Update</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+@php
+  $ps = $progress['summary'];
+  $pf1 = fn ($n) => number_format((float) $n, 1, ',', '.');
+  $sg1 = fn ($n) => ($n > 0 ? '+' : '').number_format((float) $n, 1, ',', '.');
+@endphp
+<section class="slide" id="progres" data-title="Progres Mingguan">
+  <div class="wrap">
+    <p class="eyebrow">Progres Mingguan</p>
+    <h2>Perkembangan penggunaan modul dari minggu ke minggu</h2>
+    <div class="prog-grid">
+      <div class="prog-chart">
+        @include('partials.progress-chart', ['chart' => $progress['chart']])
+        <div class="prog-legend">
+          <span><i class="dot base"></i>Data Awal</span>
+          <span><i class="dot wk"></i>Laporan mingguan</span>
+          @if(collect($progress['points'])->contains('is_live', true))
+            <span><i class="dot live"></i>Kondisi saat ini (belum dilaporkan)</span>
+          @endif
+          <span class="hint">Klik titik untuk melihat detail laporan</span>
+        </div>
+      </div>
+      <div class="prog-side">
+        <div class="pkpi"><span>Data Awal{{ $ps['base_date'] ? ' · '.$ps['base_date'] : '' }}</span><b>{{ $pf1($ps['base_pct']) }}%</b><small>{{ $ps['base_used'] }} modul digunakan</small></div>
+        <div class="pkpi now"><span>Kondisi Terkini</span><b>{{ $pf1($ps['now_pct']) }}%</b><small>{{ $ps['now_used'] }} dari {{ $ps['now_total'] }} modul</small></div>
+        <div class="pkpi {{ $ps['delta'] >= 0 ? 'rise' : 'fall' }}"><span>Kenaikan</span><b>{{ $sg1($ps['delta']) }} <em>poin</em></b><small>{{ $ps['used_delta'] >= 0 ? '+' : '' }}{{ $ps['used_delta'] }} modul digunakan sejak Data Awal</small></div>
+        <div class="pkpi"><span>Laporan Mingguan</span><b>{{ $ps['report_count'] }}</b><small>{{ $ps['report_count'] ? 'Terakhir '.$ps['last_date'].' · '.$ps['updated_modules'].' modul diupdate' : 'Belum ada laporan — grafik bertambah tiap laporan diunggah' }}</small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-title="Riwayat Laporan">
+  <div class="wrap">
+    <p class="eyebrow">Riwayat Laporan Mingguan</p>
+    <h2>Risalah rapat &amp; modul yang diupdate</h2>
+    <div class="hist-grid">
+      <div class="hist-list">
+        @forelse($progress['reports'] as $r)
+          <button type="button" class="hist {{ $r['is_baseline'] ? 'base' : '' }}" data-report="{{ $r['id'] }}">
+            <span class="hw">{{ $r['label'] }}<small>{{ $r['date_label'] }}</small></span>
+            <span class="ht"><b>{{ $r['title'] }}</b><small>{{ $r['is_baseline'] ? $r['used'].'/'.$r['total'].' modul digunakan' : $r['item_count'].' modul diupdate'.($r['minutes_url'] ? ' · 📄 risalah' : '') }}</small></span>
+            <span class="hp">{{ $pf1($r['pct']) }}%@unless($r['is_baseline'])<em class="{{ $r['delta'] > 0 ? 'g' : ($r['delta'] < 0 ? 'r' : '') }}">{{ $sg1($r['delta']) }}</em>@endunless</span>
+          </button>
+        @empty
+          <p class="sub">Belum ada laporan.</p>
+        @endforelse
+      </div>
+      <div class="hist-div">
+        <h4>Per divisi: Data Awal → Terkini</h4>
+        <table>
+          <thead><tr><th>Divisi</th><th>Awal</th><th>Terkini</th><th>Δ</th></tr></thead>
+          <tbody>
+          @foreach($progress['divisions'] as $dv)
+            @continue($dv['total'] === 0)
+            <tr><td>{{ $dv['name'] }}</td><td>{{ $pf1($dv['base']) }}%</td><td><b>{{ $pf1($dv['now']) }}%</b></td>
+              <td class="{{ $dv['delta'] > 0 ? 'g' : ($dv['delta'] < 0 ? 'r' : 'z') }}">{{ $dv['delta'] == 0 ? '–' : $sg1($dv['delta']) }}</td></tr>
+          @endforeach
+          </tbody>
+        </table>
       </div>
     </div>
   </div>
@@ -146,6 +211,7 @@ $asriPayload = [
     'report' => route('laporan'),
     'auth' => auth()->check(),
     'kelola' => route('kelola.index'),
+    'reports' => collect($progress['reports'])->keyBy('id'),
     'endpoints' => auth()->check() ? [
         'storeModule' => route('kelola.modules.store'),
         'moduleBase' => url('/kelola/modul'),

@@ -234,6 +234,39 @@
     }
   };
 
+  // ===== Detail laporan mingguan =====
+  function openReport(id) {
+    const r = (D.reports || {})[id];
+    if (!r) return;
+    const sg = n => (n > 0 ? '+' : '') + pf(n);
+    const items = r.items || [];
+    const divs = r.divisions || [];
+    const itemsHtml = items.length ? `
+      <h4 class="rh">Modul yang diupdate (${items.length})</h4>
+      <div class="rtable"><table>
+        <thead><tr><th>Divisi</th><th>Menu</th><th>Modul</th><th>Perubahan</th><th>Keterangan</th></tr></thead>
+        <tbody>${items.map(i => `<tr><td>${esc(i.division)}</td><td>${esc(i.menu)}</td><td><b>${esc(i.module)}</b></td>
+          <td>${i.old === 'Baru' ? '<span class="chip new">Modul baru</span>' : `<span class="chip ${cls[i.old] || 'no'}">${esc(i.old)}</span>`} → <span class="chip ${cls[i.new] || 'no'}">${esc(i.new)}</span></td>
+          <td>${esc(i.notes)}</td></tr>`).join('')}</tbody>
+      </table></div>` : (r.is_baseline ? '' : '<p class="sub" style="margin-top:8px">Tidak ada modul yang diupdate pada laporan ini.</p>');
+    const divHtml = divs.length ? `
+      <h4 class="rh">Perubahan per divisi dibanding laporan sebelumnya</h4>
+      <div class="rdiv">${divs.map(d => `<span><b>${esc(d.name)}</b> ${pf(d.base)}% → ${pf(d.now)}% <em class="${d.delta > 0 ? 'g' : d.delta < 0 ? 'r' : ''}">${sg(d.delta)}</em></span>`).join('')}</div>` : '';
+
+    $('#mbody').innerHTML = `<p class="eyebrow">${esc(r.label)} · ${esc(r.date_label)}</p><h2>${esc(r.title)}</h2>
+      <p class="sub">${pf(r.pct)}% digunakan (${r.used}/${r.total} modul)${r.is_baseline ? '' : ` · <b class="${r.delta > 0 ? 'g' : r.delta < 0 ? 'r' : ''}">${sg(r.delta)} poin</b> dari minggu sebelumnya`}</p>
+      ${r.minutes_url ? `<div class="mactions"><a class="btn sm" href="${esc(r.minutes_url)}" target="_blank">📄 Buka Risalah Rapat</a><span class="sub" style="margin:0">${esc(r.minutes_name || '')}</span></div>` : ''}
+      ${r.summary ? `<div class="rsum">${esc(r.summary).replace(/\n/g, '<br>')}</div>` : ''}
+      ${itemsHtml}${divHtml}`;
+    $('#modal').hidden = false;
+    $('#mbody').scrollTop = 0;
+    document.body.style.overflow = 'hidden';
+  }
+  document.querySelectorAll('[data-report], [data-report-id]').forEach(el => {
+    el.style.cursor = 'pointer';
+    el.addEventListener('click', () => openReport(el.dataset.report || el.dataset.reportId));
+  });
+
   document.querySelectorAll('[data-div]').forEach(el => el.onclick = () => open(el.dataset.div));
   $('#close').onclick = close; $('#modal').onclick = e => { if (e.target.id === 'modal') close(); };
 

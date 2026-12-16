@@ -9,22 +9,7 @@
 <link rel="stylesheet" href="{{ asset('css/kelola.css') }}">
 </head>
 <body>
-<header class="topbar">
-  <a class="topbar-brand" href="{{ route('kelola.index') }}">
-    <img src="{{ asset('img/logo.png') }}" alt="Mitratani Dua Tujuh">
-    <b>ASRI</b>
-    <span>Kelola Divisi &amp; Status Modul</span>
-  </a>
-  <div class="topbar-actions">
-    <a class="kbtn kbtn-outline kbtn-sm" href="{{ route('asri') }}">↗ Paparan Slide</a>
-    <a class="kbtn kbtn-outline kbtn-sm" href="{{ route('laporan') }}" target="_blank">⎙ Laporan PDF</a>
-    <span class="user-pill">{{ auth()->user()->name }}</span>
-    <form method="POST" action="{{ route('logout') }}" style="display:inline">
-      @csrf
-      <button type="submit" class="kbtn kbtn-danger kbtn-sm">Keluar</button>
-    </form>
-  </div>
-</header>
+@include('partials.kelola-nav', ['active' => 'modul', 'subtitle' => 'Kelola Divisi & Status Modul'])
 
 <main class="shell">
   @if(session('success'))
