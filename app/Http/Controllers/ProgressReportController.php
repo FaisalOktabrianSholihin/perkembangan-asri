@@ -53,17 +53,19 @@ class ProgressReportController extends Controller
             'modules' => $modules,
             'statuses' => ModuleStatus::values(),
             'logs' => $this->progressReportService->statusLogs(),
+            'auditStatuses' => ProgressReport::AUDIT_STATUSES,
         ]);
     }
 
     public function store(StoreProgressReportRequest $request): RedirectResponse
     {
         $report = $this->progressReportService->createReport(
-            $request->safe()->only(['report_date', 'title', 'summary']),
+            $request->safe()->only(['report_date', 'title', 'summary', 'division_notes']),
             $request->file('minutes'),
             $request->validated('updates') ?? [],
             $request->user()?->id,
             $request->validated('new_modules') ?? [],
+            array_map('intval', $request->validated('deletes') ?? []),
         );
 
         $count = $report->items->count();
@@ -77,7 +79,7 @@ class ProgressReportController extends Controller
     {
         $this->progressReportService->updateReport(
             $report,
-            $request->safe()->only(['report_date', 'title', 'summary']),
+            $request->safe()->only(['report_date', 'title', 'summary', 'division_notes']),
             $request->file('minutes'),
             $request->boolean('remove_minutes'),
         );

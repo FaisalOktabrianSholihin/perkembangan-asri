@@ -221,4 +221,47 @@ class ProgressReportTest extends TestCase
             ->assertSee('Riwayat Perubahan Modul')
             ->assertSee('Modul Baru X');
     }
+
+    public function test_report_can_delete_modules_and_store_division_notes(): void
+    {
+        [$division, $modules] = $this->makeModules();
+        $other = Division::query()->create(['name' => 'Teknik', 'sort_order' => 2]);
+        $user = User::factory()->create();
+
+        // Awal: 1 dari 4 digunakan = 25%. Hapus 2 modul tidak dipakai -> 1 dari 2 = 50%.
+        $this->actingAs($user)->post(route('kelola.reports.store'), [
+            'report_date' => '2026-12-14',
+            'title' => 'Audit Minggu 1',
+            'deletes' => [$modules[2]->id, $modules[3]->id],
+            'updates' => [['module_id' => $modules[3]->id, 'status' => ModuleStatus::Used->value]],
+            'division_notes' => [
+                ['name' => 'Budidaya', 'status' => 'Sudah diaudit', 'note' => '2 modul dihapus'],
+                ['name' => 'Teknik', 'status' => 'Menunggu jadwal', 'note' => ''],
+                ['name' => 'Kosong', 'status' => '', 'note' => ''],
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $report = ProgressReport::query()->where('title', 'Audit Minggu 1')->sole();
+
+        $this->assertSame(50.0, $report->pct);
+        $this->assertModelMissing($modules[2]);
+        $this->assertModelMissing($modules[3]);
+        $this->assertSame(2, $report->items()->where('new_status', 'Dihapus')->count());
+        $this->assertSame(2, ModuleStatusLog::query()->where('new_status', 'Dihapus')->whereDate('changed_on', '2026-12-14')->count());
+        $this->assertCount(2, $report->division_notes);
+
+        $timeline = app(ProgressReportService::class)->getTimeline();
+        $this->assertSame('Menunggu jadwal', $timeline['audit_notes']['Teknik']['status']);
+
+        $this->get(route('asri'))->assertOk()->assertSee('Menunggu jadwal')->assertSee('2 modul dihapus');
+        $this->get(route('laporan'))->assertOk()->assertSee('Status Audit Divisi');
+
+        // Keterangan divisi bisa diubah lewat Edit.
+        $this->actingAs($user)->put(route('kelola.reports.update', $report), [
+            'report_date' => '2026-12-14',
+            'title' => 'Audit Minggu 1',
+            'division_notes' => [['name' => 'Teknik', 'status' => 'Dalam proses', 'note' => 'Audit Kamis']],
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('Dalam proses', $report->fresh()->division_notes[0]['status']);
+    }
 }

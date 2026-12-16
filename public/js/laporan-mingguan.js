@@ -23,6 +23,9 @@
   const byId = new Map(modules.map((m) => [String(m.id), m]));
   const divisions = R.divisions || [];
   const changes = new Map();   // id modul -> { status, notes }
+  const deletes = new Set((R.oldDeletes || []).map(String)); // id modul yang akan dihapus
+  const divNotes = new Map();  // nama divisi -> { status, note, touched }
+  (R.oldDivNotes || []).forEach((n) => divNotes.set(n.name, { status: n.status || '', note: n.note || '', touched: true }));
   let newMods = [];            // { key, division_id, menu, name, status, notes }
   let newKey = 0;
   let currentDiv = null;
@@ -36,13 +39,14 @@
   function stats(divId) {
     const mods = modules.filter((m) => divId == null || String(m.division_id) === String(divId));
     const news = newMods.filter((n) => divId == null || String(n.division_id) === String(divId));
+    const kept = mods.filter((m) => !deletes.has(String(m.id)));
     const before = { used: mods.filter((m) => m.status === USED).length, total: mods.length };
     const after = {
-      used: mods.filter((m) => statusOf(m) === USED).length + news.filter((n) => n.status === USED).length,
-      total: mods.length + news.length,
+      used: kept.filter((m) => statusOf(m) === USED).length + news.filter((n) => n.status === USED).length,
+      total: kept.length + news.length,
     };
     const pct = (x) => (x.total ? Math.round((x.used / x.total) * 1000) / 10 : 0);
-    const changed = mods.filter((m) => changes.has(String(m.id))).length + news.length;
+    const changed = mods.filter((m) => changes.has(String(m.id)) || deletes.has(String(m.id))).length + news.length;
     return { before, after, pctBefore: pct(before), pctAfter: pct(after), changed };
   }
 
@@ -63,11 +67,11 @@
   function renderHead() {
     const st = stats(currentDiv);
     const mods = modules.filter((m) => String(m.division_id) === String(currentDiv));
-    const count = (s) => mods.filter((m) => statusOf(m) === s).length + newMods.filter((n) => String(n.division_id) === String(currentDiv) && n.status === s).length;
+    const count = (s) => mods.filter((m) => !deletes.has(String(m.id)) && statusOf(m) === s).length + newMods.filter((n) => String(n.division_id) === String(currentDiv) && n.status === s).length;
     const d = st.pctAfter - st.pctBefore;
     $('#audit-head').innerHTML = `
       <div><h3>${esc(divName(currentDiv))}</h3>
-        <small>${st.after.total} modul · <span class="st-pill ok">${count(USED)} Digunakan</span> <span class="st-pill no">${count('Tidak Digunakan')} Tidak Digunakan</span> <span class="st-pill up">${count('Butuh Update')} Butuh Update</span></small></div>
+        <small>${st.after.total} modul${mods.some((m) => deletes.has(String(m.id))) ? ` <span class="st-pill del">${mods.filter((m) => deletes.has(String(m.id))).length} akan dihapus</span>` : ''} · <span class="st-pill ok">${count(USED)} Digunakan</span> <span class="st-pill no">${count('Tidak Digunakan')} Tidak Digunakan</span> <span class="st-pill up">${count('Butuh Update')} Butuh Update</span></small></div>
       <div class="ah-pct">${pf(st.pctBefore)}%${st.changed ? ` → <b>${pf(st.pctAfter)}%</b> <em class="${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${sg(d)}</em>` : ''}</div>`;
     $('#newmod-div').textContent = divName(currentDiv);
     const menus = [...new Set(mods.map((m) => m.menu))].sort();
@@ -80,7 +84,7 @@
     const f = $('#audit-filter').value;
     return modules.filter((m) => String(m.division_id) === String(currentDiv)
       && (!q || (m.menu + ' ' + m.name).toLowerCase().includes(q))
-      && (!f || (f === '__changed' ? changes.has(String(m.id)) : statusOf(m) === f)));
+      && (!f || (f === '__changed' ? (changes.has(String(m.id)) || deletes.has(String(m.id))) : f === '__deleted' ? deletes.has(String(m.id)) : statusOf(m) === f)));
   }
 
   function statusSelect(value, attrs) {
@@ -101,13 +105,16 @@
       </tr>`).join('');
     const modHtml = rows.map((m) => {
       const ch = changes.get(String(m.id));
-      return `<tr class="${ch ? 'is-changed' : ''}" data-id="${m.id}">
+      const del = deletes.has(String(m.id));
+      return `<tr class="${del ? 'is-deleted' : ch ? 'is-changed' : ''}" data-id="${m.id}">
         <td><span class="menu-pill">${esc(m.menu)}</span></td>
         <td class="mod-name">${esc(m.name)}</td>
         <td><span class="st-pill ${cls[m.status] || 'no'}">${esc(m.status)}</span></td>
-        <td>${statusSelect(statusOf(m), `data-mod="${m.id}" data-field="status"`)}</td>
-        <td><input class="note-input" data-mod="${m.id}" data-field="notes" value="${esc(ch?.notes || '')}" placeholder="${esc(m.notes || 'Keterangan')}"></td>
-        <td>${ch ? `<button type="button" class="icon-x" data-revert="${m.id}" title="Batalkan perubahan">↺</button>` : ''}</td>
+        <td>${del ? '<span class="st-pill del">Akan dihapus</span>' : statusSelect(statusOf(m), `data-mod="${m.id}" data-field="status"`)}</td>
+        <td><input class="note-input" data-mod="${m.id}" data-field="notes" value="${esc(ch?.notes || '')}" placeholder="${esc(m.notes || 'Keterangan')}" ${del ? 'disabled' : ''}></td>
+        <td class="row-acts">${ch && !del ? `<button type="button" class="icon-x" data-revert="${m.id}" title="Batalkan perubahan status">↺</button>` : ''}${del
+          ? `<button type="button" class="icon-x undo" data-undel="${m.id}" title="Batal hapus">↺</button>`
+          : `<button type="button" class="icon-x" data-del="${m.id}" title="Hapus modul ini">🗑</button>`}</td>
       </tr>`;
     }).join('');
     $('#audit-rows').innerHTML = newHtml + modHtml || '<tr><td colspan="6" class="rp-empty">Tidak ada modul yang cocok.</td></tr>';
@@ -131,13 +138,15 @@
     const t = e.target.closest('button');
     if (!t) return;
     if (t.dataset.revert) changes.delete(String(t.dataset.revert));
+    if (t.dataset.del) deletes.add(String(t.dataset.del));
+    if (t.dataset.undel) deletes.delete(String(t.dataset.undel));
     if (t.dataset.removeNew) newMods = newMods.filter((n) => String(n.key) !== t.dataset.removeNew);
     renderAll();
   });
   $('#audit-search').addEventListener('input', () => renderRows());
   $('#audit-filter').addEventListener('change', () => renderRows());
   $('#bulk-apply').addEventListener('click', () => {
-    const list = visibleModules();
+    const list = visibleModules().filter((m) => !deletes.has(String(m.id)));
     const st = $('#bulk-status').value;
     if (!list.length) return;
     if (!confirm(`Ubah ${list.length} modul yang tampil menjadi "${st}"?`)) return;
@@ -160,7 +169,14 @@
   /* ---------- Ringkasan & bar simpan ---------- */
   function renderSummary() {
     const groups = {};
+    deletes.forEach((id) => {
+      const m = byId.get(id);
+      if (!m) return;
+      (groups[m.division] = groups[m.division] || []).push(`<li class="is-del"><span class="menu-pill">${esc(m.menu)}</span> <b>${esc(m.name)}</b>
+        <span class="st-pill ${cls[m.status] || 'no'}">${esc(m.status)}</span> → <span class="st-pill del">Dihapus</span><button type="button" class="icon-x" data-sum-undel="${id}" title="Batal hapus">✕</button></li>`);
+    });
     changes.forEach((ch, id) => {
+      if (deletes.has(id)) return;
       const m = byId.get(id);
       (groups[m.division] = groups[m.division] || []).push(`<li><span class="menu-pill">${esc(m.menu)}</span> <b>${esc(m.name)}</b>
         <span class="st-pill ${cls[m.status] || 'no'}">${esc(m.status)}</span> → <span class="st-pill ${cls[ch.status] || 'no'}">${esc(ch.status)}</span>
@@ -178,16 +194,18 @@
       : '<p class="rp-empty">Belum ada perubahan. Laporan tetap bisa disimpan hanya dengan risalah rapat.</p>';
 
     const all = stats(null);
-    const total = changes.size + newMods.length;
+    const changedOnly = [...changes.keys()].filter((id) => !deletes.has(id)).length;
+    const total = changedOnly + newMods.length + deletes.size;
     const d = all.pctAfter - Number(R.total.pct);
     $('#savebar-info').innerHTML = total
-      ? `<b>${changes.size}</b> status diubah · <b>${newMods.length}</b> modul baru · Persentase ${pf(R.total.pct)}% → <b>${pf(all.pctAfter)}%</b> <em class="${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${sg(d)} poin</em>`
+      ? `<b>${changedOnly}</b> status diubah · <b>${newMods.length}</b> modul baru · <b>${deletes.size}</b> dihapus · Persentase ${pf(R.total.pct)}% → <b>${pf(all.pctAfter)}%</b> <em class="${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${sg(d)} poin</em>`
       : 'Belum ada perubahan modul.';
   }
   $('#change-summary').addEventListener('click', (e) => {
     const t = e.target.closest('button');
     if (!t) return;
     if (t.dataset.sumRevert) changes.delete(t.dataset.sumRevert);
+    if (t.dataset.sumUndel) deletes.delete(t.dataset.sumUndel);
     if (t.dataset.sumRemove) newMods = newMods.filter((n) => String(n.key) !== t.dataset.sumRemove);
     renderAll();
   });
@@ -201,6 +219,45 @@
       $$('#audit-rows tr[data-id]').forEach((tr) => tr.classList.toggle('is-changed', changes.has(tr.dataset.id)));
     }
     renderSummary();
+    renderDivNotes();
+  }
+
+  /* ---------- Keterangan umum per divisi ---------- */
+  const auditOpts = (value) => '<option value="">—</option>' + (R.auditStatuses || []).map((o) => `<option ${o === value ? 'selected' : ''}>${esc(o)}</option>`).join('');
+  function noteFor(d) {
+    const st = stats(d.id);
+    const n = divNotes.get(d.name) || { status: '', note: '', touched: false };
+    if (!n.touched) n.status = st.changed ? 'Sudah diaudit' : 'Menunggu jadwal';
+    divNotes.set(d.name, n);
+    return { n, changed: st.changed };
+  }
+  function renderDivNotes() {
+    const body = $('#divnote-rows');
+    if (!body.children.length) {
+      body.innerHTML = divisions.map((d) => {
+        const { n } = noteFor(d);
+        return `<tr data-dn="${esc(d.name)}"><td class="mod-name">${esc(d.name)}</td><td class="dn-count"></td>
+          <td><select class="dn-status">${auditOpts(n.status)}</select></td>
+          <td><input class="note-input dn-note" value="${esc(n.note)}" placeholder="Mis. menunggu jadwal audit minggu depan"></td></tr>`;
+      }).join('');
+      body.addEventListener('change', (e) => {
+        const tr = e.target.closest('tr');
+        const n = divNotes.get(tr.dataset.dn);
+        if (e.target.classList.contains('dn-status')) { n.status = e.target.value; n.touched = true; }
+        if (e.target.classList.contains('dn-note')) n.note = e.target.value;
+        paintDn(tr, n);
+      });
+    }
+    divisions.forEach((d) => {
+      const tr = body.querySelector(`tr[data-dn="${CSS.escape(d.name)}"]`);
+      const { n, changed } = noteFor(d);
+      $('.dn-count', tr).innerHTML = changed ? `<span class="adiv-badge">${changed}</span> perubahan` : '<span class="rp-hint">—</span>';
+      $('.dn-status', tr).value = n.status;
+      paintDn(tr, n);
+    });
+  }
+  function paintDn(tr, n) {
+    tr.className = n.status === 'Sudah diaudit' ? 'dn-done' : (n.status === 'Menunggu jadwal' || n.status === 'Belum dijadwalkan') ? 'dn-wait' : n.status ? 'dn-prog' : '';
   }
 
   /* ---------- Kirim form ---------- */
@@ -209,16 +266,25 @@
     let html = '';
     let i = 0;
     changes.forEach((ch, id) => {
+      if (deletes.has(id)) return;
       html += `<input type="hidden" name="updates[${i}][module_id]" value="${esc(id)}">`
         + `<input type="hidden" name="updates[${i}][status]" value="${esc(ch.status)}">`
         + `<input type="hidden" name="updates[${i}][notes]" value="${esc(ch.notes)}">`;
       i++;
     });
+    [...deletes].forEach((id, k) => { html += `<input type="hidden" name="deletes[${k}]" value="${esc(id)}">`; });
+    divisions.forEach((d, k) => {
+      const n = divNotes.get(d.name) || {};
+      html += `<input type="hidden" name="division_notes[${k}][name]" value="${esc(d.name)}">`
+        + `<input type="hidden" name="division_notes[${k}][status]" value="${esc(n.status || '')}">`
+        + `<input type="hidden" name="division_notes[${k}][note]" value="${esc(n.note || '')}">`;
+    });
     newMods.forEach((n, j) => {
       ['division_id', 'menu', 'name', 'status', 'notes'].forEach((f) => { html += `<input type="hidden" name="new_modules[${j}][${f}]" value="${esc(n[f])}">`; });
     });
     box.innerHTML = html;
-    const total = changes.size + newMods.length;
+    const total = changes.size + newMods.length + deletes.size;
+    if (deletes.size && !confirm(`${deletes.size} modul akan DIHAPUS permanen dari daftar modul. Lanjutkan?`)) { e.preventDefault(); return; }
     if (!total && !$('#minutes').value && !confirm('Belum ada perubahan modul maupun file risalah. Tetap simpan laporan?')) {
       e.preventDefault();
     }
@@ -255,6 +321,13 @@
       $('#edit-report-title').value = report.title;
       $('#edit-report-summary').value = report.summary || '';
       $('#edit-report-minutes').value = '';
+      const notesBy = Object.fromEntries((report.division_notes || []).map((n) => [n.name, n]));
+      $('#edit-divnote-rows').innerHTML = divisions.map((d, k) => {
+        const n = notesBy[d.name] || {};
+        return `<tr><td class="mod-name">${esc(d.name)}<input type="hidden" name="division_notes[${k}][name]" value="${esc(d.name)}"></td>
+          <td><select name="division_notes[${k}][status]" class="st-select">${auditOpts(n.status || '')}</select></td>
+          <td><input class="note-input" name="division_notes[${k}][note]" value="${esc(n.note || '')}" placeholder="Keterangan"></td></tr>`;
+      }).join('');
       const removeWrap = $('#edit-remove-wrap');
       removeWrap.hidden = !report.has_minutes;
       $('input', removeWrap).checked = false;

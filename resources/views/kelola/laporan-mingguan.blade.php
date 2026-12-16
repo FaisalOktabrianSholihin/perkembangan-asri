@@ -88,7 +88,7 @@
     <section class="content-panel step">
       <div class="step-head">
         <span class="step-no">2</span>
-        <div><h2>Audit Modul per Divisi</h2><p class="panel-sub">Pilih divisi, lalu ubah status modul langsung di tabel. Baris yang berubah ditandai kuning. Bisa pindah divisi — perubahan tidak hilang.</p></div>
+        <div><h2>Audit Modul per Divisi</h2><p class="panel-sub">Pilih divisi, lalu ubah status modul langsung di tabel (baris kuning). Klik 🗑 untuk menghapus modul yang tidak dipakai lagi (baris merah) — persentase otomatis menyesuaikan. Bisa pindah divisi, perubahan tidak hilang.</p></div>
       </div>
 
       <div class="audit">
@@ -103,6 +103,7 @@
               <option value="">Semua status</option>
               @foreach($statuses as $st)<option value="{{ $st }}">{{ $st }}</option>@endforeach
               <option value="__changed">Hanya yang diubah</option>
+              <option value="__deleted">Hanya yang akan dihapus</option>
             </select>
             <div class="bulk">
               <span>Ubah semua yang tampil ke</span>
@@ -113,7 +114,7 @@
 
           <div class="table-wrap audit-table">
             <table class="mod-table">
-              <thead><tr><th style="width:16%">Menu</th><th>Modul</th><th style="width:130px">Status Saat Ini</th><th style="width:170px">Status Baru</th><th style="width:24%">Keterangan</th><th style="width:40px"></th></tr></thead>
+              <thead><tr><th style="width:16%">Menu</th><th>Modul</th><th style="width:130px">Status Saat Ini</th><th style="width:170px">Status Baru</th><th style="width:24%">Keterangan</th><th style="width:76px"></th></tr></thead>
               <tbody id="audit-rows"></tbody>
             </table>
           </div>
@@ -134,7 +135,20 @@
     </section>
 
     <section class="content-panel step">
-      <div class="step-head"><span class="step-no">3</span><div><h2>Ringkasan Perubahan</h2><p class="panel-sub">Periksa sebelum disimpan. Klik ✕ untuk membatalkan satu perubahan.</p></div></div>
+      <div class="step-head">
+        <span class="step-no">3</span>
+        <div><h2>Keterangan Umum per Divisi</h2><p class="panel-sub">Ditampilkan ke pimpinan di halaman paparan. Divisi yang ada perubahan otomatis "Sudah diaudit", sisanya "Menunggu jadwal" — silakan ubah bila perlu.</p></div>
+      </div>
+      <div class="table-wrap">
+        <table class="mod-table divnote-table">
+          <thead><tr><th>Divisi</th><th style="width:110px">Perubahan</th><th style="width:200px">Status Audit</th><th>Keterangan (opsional)</th></tr></thead>
+          <tbody id="divnote-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="content-panel step">
+      <div class="step-head"><span class="step-no">4</span><div><h2>Ringkasan Perubahan</h2><p class="panel-sub">Periksa sebelum disimpan. Klik ✕ untuk membatalkan satu perubahan.</p></div></div>
       <div id="change-summary"></div>
     </section>
 
@@ -188,6 +202,13 @@
                     </form>
                   @endunless
                 </div>
+                @if(count($r['division_notes']))
+                  <div class="dn-grid">
+                    @foreach($r['division_notes'] as $dn)
+                      <span class="dn-chip {{ \Illuminate\Support\Str::slug($dn['status'] ?? 'lain') }}"><b>{{ $dn['name'] }}</b> {{ $dn['status'] ?? '' }}{{ $dn['note'] ? ' — '.$dn['note'] : '' }}</span>
+                    @endforeach
+                  </div>
+                @endif
                 @if(count($r['items']))
                   <div class="table-wrap">
                     <table class="mod-table">
@@ -268,6 +289,10 @@
       <div class="field"><label for="edit-report-title">Judul</label><input id="edit-report-title" name="title" required maxlength="255"></div>
       <div class="field"><label for="edit-report-summary">Ringkasan</label><textarea id="edit-report-summary" name="summary" rows="4"></textarea></div>
       <div class="field"><label for="edit-report-minutes">Ganti File Risalah (opsional)</label><input type="file" id="edit-report-minutes" name="minutes" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"></div>
+      <div class="field">
+        <label>Keterangan Umum per Divisi</label>
+        <div class="table-wrap edit-dn"><table class="mod-table"><tbody id="edit-divnote-rows"></tbody></table></div>
+      </div>
       <label class="check" id="edit-remove-wrap"><input type="checkbox" name="remove_minutes" value="1"> Hapus file risalah saat ini</label>
       <p class="rp-hint">Persentase dan daftar modul yang diubah pada laporan ini tidak berubah.</p>
       <div class="kmodal-foot">
@@ -292,7 +317,12 @@ $reportPayload = [
         'title' => $r['title'],
         'summary' => $r['summary'],
         'has_minutes' => (bool) $r['minutes_url'],
+        'division_notes' => $r['division_notes'],
+        'is_baseline' => $r['is_baseline'],
     ])->values(),
+    'auditStatuses' => $auditStatuses,
+    'oldDeletes' => array_values(old('deletes', [])),
+    'oldDivNotes' => array_values(old('division_notes', [])),
     'updateBaseUrl' => url('/kelola/laporan-mingguan'),
 ];
 @endphp

@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\ModuleStatus;
+use App\Models\ProgressReport;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -51,10 +52,16 @@ class StoreProgressReportRequest extends FormRequest
             'title' => ['required', 'string', 'max:255'],
             'summary' => ['nullable', 'string', 'max:5000'],
             'minutes' => ['nullable', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png', 'max:10240'],
+            'division_notes' => ['nullable', 'array'],
+            'division_notes.*.name' => ['required', 'string', 'max:255'],
+            'division_notes.*.status' => ['nullable', Rule::in(ProgressReport::AUDIT_STATUSES)],
+            'division_notes.*.note' => ['nullable', 'string', 'max:500'],
             'updates' => ['nullable', 'array'],
             'updates.*.module_id' => ['required', 'integer', 'distinct', 'exists:modules,id'],
             'updates.*.status' => ['required', Rule::enum(ModuleStatus::class)],
             'updates.*.notes' => ['nullable', 'string', 'max:255'],
+            'deletes' => ['nullable', 'array'],
+            'deletes.*' => ['integer', 'distinct', 'exists:modules,id'],
             'new_modules' => ['nullable', 'array'],
             'new_modules.*.division_id' => ['required', 'integer', 'exists:divisions,id'],
             'new_modules.*.menu' => ['required', 'string', 'max:255'],

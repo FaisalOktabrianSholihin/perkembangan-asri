@@ -9,10 +9,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'report_date', 'title', 'summary', 'is_baseline', 'minutes_path', 'minutes_name',
-    'total', 'used', 'unused', 'needs_update', 'pct', 'division_stats', 'user_id',
+    'total', 'used', 'unused', 'needs_update', 'pct', 'division_stats', 'division_notes', 'user_id',
 ])]
 class ProgressReport extends Model
 {
+    /** Pilihan keterangan umum audit per divisi. */
+    public const AUDIT_STATUSES = ['Sudah diaudit', 'Dalam proses', 'Menunggu jadwal', 'Belum dijadwalkan'];
+
     /**
      * @return HasMany<ProgressReportItem, $this>
      */
@@ -38,6 +41,7 @@ class ProgressReport extends Model
             'report_date' => 'date',
             'is_baseline' => 'boolean',
             'division_stats' => 'array',
+            'division_notes' => 'array',
             'pct' => 'float',
             'total' => 'integer',
             'used' => 'integer',

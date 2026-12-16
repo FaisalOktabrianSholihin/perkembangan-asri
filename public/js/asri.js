@@ -2,7 +2,7 @@
   const D = window.ASRI, $ = (s) => document.querySelector(s);
   const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
   const slides = [...document.querySelectorAll('.slide')], dots = $('#dots');
-  const cls = { 'Digunakan': 'ok', 'Tidak Digunakan': 'no', 'Butuh Update': 'up' };
+  const cls = { 'Digunakan': 'ok', 'Tidak Digunakan': 'no', 'Butuh Update': 'up', 'Dihapus': 'del' };
   const statuses = ['Digunakan', 'Tidak Digunakan', 'Butuh Update'];
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const pf = n => Number(n).toLocaleString('id-ID', { maximumFractionDigits: 1 });
@@ -253,11 +253,16 @@
       <h4 class="rh">Perubahan per divisi dibanding laporan sebelumnya</h4>
       <div class="rdiv">${divs.map(d => `<span><b>${esc(d.name)}</b> ${pf(d.base)}% → ${pf(d.now)}% <em class="${d.delta > 0 ? 'g' : d.delta < 0 ? 'r' : ''}">${sg(d.delta)}</em></span>`).join('')}</div>` : '';
 
+    const dn = r.division_notes || [];
+    const slug = t => String(t || 'lain').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const notesHtml = dn.length ? `
+      <h4 class="rh">Keterangan per divisi</h4>
+      <div class="rnotes">${dn.map(n => `<div><b>${esc(n.name)}</b><span class="aud-pill ${slug(n.status)}">${esc(n.status || 'Catatan')}</span>${n.note ? `<small>${esc(n.note)}</small>` : ''}</div>`).join('')}</div>` : '';
     $('#mbody').innerHTML = `<p class="eyebrow">${esc(r.label)} · ${esc(r.date_label)}</p><h2>${esc(r.title)}</h2>
       <p class="sub">${pf(r.pct)}% digunakan (${r.used}/${r.total} modul)${r.is_baseline ? '' : ` · <b class="${r.delta > 0 ? 'g' : r.delta < 0 ? 'r' : ''}">${sg(r.delta)} poin</b> dari minggu sebelumnya`}</p>
       ${r.minutes_url ? `<div class="mactions"><a class="btn sm" href="${esc(r.minutes_url)}" target="_blank">📄 Buka Risalah Rapat</a><span class="sub" style="margin:0">${esc(r.minutes_name || '')}</span></div>` : ''}
       ${r.summary ? `<div class="rsum">${esc(r.summary).replace(/\n/g, '<br>')}</div>` : ''}
-      ${itemsHtml}${divHtml}`;
+      ${notesHtml}${itemsHtml}${divHtml}`;
     $('#modal').hidden = false;
     $('#mbody').scrollTop = 0;
     document.body.style.overflow = 'hidden';

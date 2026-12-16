@@ -91,7 +91,7 @@
         @forelse($progress['reports'] as $r)
           <button type="button" class="hist {{ $r['is_baseline'] ? 'base' : '' }}" data-report="{{ $r['id'] }}">
             <span class="hw">{{ $r['label'] }}<small>{{ $r['date_label'] }}</small></span>
-            <span class="ht"><b>{{ $r['title'] }}</b><small>{{ $r['is_baseline'] ? $r['used'].'/'.$r['total'].' modul digunakan' : $r['item_count'].' modul diupdate'.($r['minutes_url'] ? ' · 📄 risalah' : '') }}</small></span>
+            <span class="ht"><b>{{ $r['title'] }}</b><small>{{ $r['is_baseline'] ? $r['used'].'/'.$r['total'].' modul digunakan' : $r['item_count'].' perubahan modul'.($r['deleted_count'] ? ' ('.$r['deleted_count'].' dihapus)' : '').($r['minutes_url'] ? ' · 📄 risalah' : '') }}</small></span>
             <span class="hp">{{ $pf1($r['pct']) }}%@unless($r['is_baseline'])<em class="{{ $r['delta'] > 0 ? 'g' : ($r['delta'] < 0 ? 'r' : '') }}">{{ $sg1($r['delta']) }}</em>@endunless</span>
           </button>
         @empty
@@ -99,14 +99,20 @@
         @endforelse
       </div>
       <div class="hist-div">
-        <h4>Per divisi: Data Awal → Terkini</h4>
+        @php $an = $progress['audit_notes']; @endphp
+        <h4>Per divisi: Data Awal → Terkini{{ $an ? ' · status audit '.$progress['summary']['last_label'] : '' }}</h4>
         <table>
-          <thead><tr><th>Divisi</th><th>Awal</th><th>Terkini</th><th>Δ</th></tr></thead>
+          <thead><tr><th>Divisi</th><th>Awal</th><th>Terkini</th><th>Δ</th>@if($an)<th class="aud">Status Audit</th>@endif</tr></thead>
           <tbody>
           @foreach($progress['divisions'] as $dv)
             @continue($dv['total'] === 0)
             <tr><td>{{ $dv['name'] }}</td><td>{{ $pf1($dv['base']) }}%</td><td><b>{{ $pf1($dv['now']) }}%</b></td>
-              <td class="{{ $dv['delta'] > 0 ? 'g' : ($dv['delta'] < 0 ? 'r' : 'z') }}">{{ $dv['delta'] == 0 ? '–' : $sg1($dv['delta']) }}</td></tr>
+              <td class="{{ $dv['delta'] > 0 ? 'g' : ($dv['delta'] < 0 ? 'r' : 'z') }}">{{ $dv['delta'] == 0 ? '–' : $sg1($dv['delta']) }}</td>
+              @if($an)
+                @php $note = $an[$dv['name']] ?? null; @endphp
+                <td class="aud">@if($note)<span class="aud-pill {{ \Illuminate\Support\Str::slug($note['status'] ?? 'lain') }}" @if($note['note']) title="{{ $note['note'] }}" @endif>{{ $note['status'] ?? 'Catatan' }}</span>@if($note['note'])<small>{{ $note['note'] }}</small>@endif @else<span class="z">–</span>@endif</td>
+              @endif
+            </tr>
           @endforeach
           </tbody>
         </table>

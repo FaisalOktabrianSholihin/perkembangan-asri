@@ -53,7 +53,7 @@ class ProgressReportService
      * @param  list<array{module_id: int|string, status: string, notes?: string|null}>  $updates
      * @param  list<array{division_id: int|string, menu: string, name: string, status: string, notes?: string|null}>  $newModules
      */
-    public function createReport(array $attributes, ?UploadedFile $minutes, array $updates, ?int $userId = null, array $newModules = []): ProgressReport
+    public function createReport(array $attributes, ?UploadedFile $minutes, array $updates, ?int $userId = null, array $newModules = [], array $deleteIds = []): ProgressReport
     {
         $this->ensureBaseline();
 
@@ -62,23 +62,27 @@ class ProgressReportService
             : null;
 
         try {
-            return DB::transaction(function () use ($attributes, $minutes, $storedPath, $updates, $userId, $newModules): ProgressReport {
+            return DB::transaction(function () use ($attributes, $minutes, $storedPath, $updates, $userId, $newModules, $deleteIds): ProgressReport {
                 $report = ProgressReport::query()->create([
                     'report_date' => $attributes['report_date'],
                     'title' => trim($attributes['title']),
                     'summary' => $this->cleanText($attributes['summary'] ?? null),
+                    'division_notes' => $this->cleanDivisionNotes($attributes['division_notes'] ?? []),
                     'is_baseline' => false,
                     'minutes_path' => $storedPath ?: null,
                     'minutes_name' => $minutes?->getClientOriginalName(),
                     'user_id' => $userId,
                 ]);
 
-                return ModuleLogContext::run($report->report_date->toDateString(), $report->id, function () use ($report, $updates, $newModules): ProgressReport {
+                return ModuleLogContext::run($report->report_date->toDateString(), $report->id, function () use ($report, $updates, $newModules, $deleteIds): ProgressReport {
                 $modules = Module::query()
                     ->with('division')
                     ->whereIn('id', array_map(static fn (array $row): int => (int) $row['module_id'], $updates))
                     ->get()
                     ->keyBy('id');
+
+                // Modul yang dihapus tidak perlu diubah statusnya.
+                $updates = array_values(array_filter($updates, static fn (array $row): bool => ! in_array((int) $row['module_id'], $deleteIds, true)));
 
                 foreach ($updates as $row) {
                     $module = $modules->get((int) $row['module_id']);
@@ -134,6 +138,19 @@ class ProgressReportService
                     ]);
                 }
 
+                foreach (Module::query()->with('division')->whereIn('id', $deleteIds)->get() as $module) {
+                    $report->items()->create([
+                        'module_id' => null,
+                        'division_name' => $module->division->name,
+                        'menu' => $module->menu,
+                        'module_name' => $module->name,
+                        'old_status' => $this->statusValue($module->status),
+                        'new_status' => ModuleStatusLog::STATUS_DELETED,
+                        'notes' => null,
+                    ]);
+                    $module->delete();
+                }
+
                 $report->update($this->currentSnapshot());
 
                 return $report->load('items');
@@ -161,6 +178,10 @@ class ProgressReportService
             'title' => trim($attributes['title']),
             'summary' => $this->cleanText($attributes['summary'] ?? null),
         ];
+
+        if (array_key_exists('division_notes', $attributes)) {
+            $data['division_notes'] = $this->cleanDivisionNotes($attributes['division_notes'] ?? []);
+        }
 
         if ($minutes !== null || $removeMinutes) {
             $this->deleteMinutesFile($report);
@@ -275,7 +296,9 @@ class ProgressReportService
                 'updated_modules' => $weekly->sum('item_count'),
                 'promoted_modules' => $promotedModules,
                 'last_date' => $weekly->last()['date_label'] ?? null,
+                'last_label' => $weekly->last()['label'] ?? null,
             ],
+            'audit_notes' => collect($weekly->last()['division_notes'] ?? [])->keyBy('name')->all(),
             'divisions' => $this->divisionComparison($baseline?->division_stats ?? [], $live['division_stats']),
             'chart' => $this->buildChart($chartPoints),
         ];
@@ -368,6 +391,8 @@ class ProgressReportService
             'minutes_url' => $report->minutes_path ? route('reports.minutes', $report) : null,
             'minutes_name' => $report->minutes_name,
             'item_count' => $report->items->count(),
+            'deleted_count' => $report->items->where('new_status', ModuleStatusLog::STATUS_DELETED)->count(),
+            'division_notes' => $report->division_notes ?? [],
             'items' => $report->items->map(static fn ($item): array => [
                 'division' => $item->division_name,
                 'menu' => $item->menu,
@@ -511,6 +536,26 @@ class ProgressReportService
     private function statusValue(mixed $status): string
     {
         return $status instanceof ModuleStatus ? $status->value : (string) $status;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>|null  $notes
+     * @return list<array{name: string, status: string|null, note: string|null}>|null
+     */
+    private function cleanDivisionNotes(?array $notes): ?array
+    {
+        $rows = collect($notes ?? [])
+            ->filter(fn ($row): bool => is_array($row) && filled($row['name'] ?? null))
+            ->map(fn (array $row): array => [
+                'name' => trim((string) $row['name']),
+                'status' => $this->cleanText($row['status'] ?? null),
+                'note' => $this->cleanText($row['note'] ?? null),
+            ])
+            ->filter(fn (array $row): bool => $row['status'] !== null || $row['note'] !== null)
+            ->values()
+            ->all();
+
+        return $rows !== [] ? $rows : null;
     }
 
     private function cleanText(?string $value): ?string

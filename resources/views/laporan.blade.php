@@ -58,6 +58,14 @@ tr,.blk{break-inside:avoid}.dv{break-before:page}.dv:first-of-type{break-before:
   @endforeach
   </table>
   <div class="note">Sejak Data Awal ({{ number_format($progress['summary']['base_pct'],1,',','.') }}%) penggunaan modul kini {{ number_format($progress['summary']['now_pct'],1,',','.') }}% — {{ $progress['summary']['delta'] >= 0 ? 'naik' : 'turun' }} {{ number_format(abs($progress['summary']['delta']),1,',','.') }} poin ({{ $progress['summary']['used_delta'] >= 0 ? '+' : '' }}{{ $progress['summary']['used_delta'] }} modul digunakan).</div>
+  @if($progress['audit_notes'])
+  <h2>Status Audit Divisi — {{ $progress['summary']['last_label'] }} ({{ $progress['summary']['last_date'] }})</h2>
+  <table><tr><th>Divisi</th><th>Status Audit</th><th>Keterangan</th></tr>
+  @foreach($progress['audit_notes'] as $an)
+  <tr><td><b>{{ $an['name'] }}</b></td><td>{{ $an['status'] ?? '–' }}</td><td>{{ $an['note'] ?? '' }}</td></tr>
+  @endforeach
+  </table>
+  @endif
   @endunless
 
   @unless($pilih)
