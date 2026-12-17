@@ -5,8 +5,11 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const pf = (n) => Number(n).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const sg = (n) => (n > 0 ? '+' : '') + pf(n);
-  const cls = { 'Digunakan': 'ok', 'Tidak Digunakan': 'no', 'Butuh Update': 'up' };
-  const USED = 'Digunakan';
+  const cls = { 'Sering Digunakan': 'ok', 'Digunakan': 'ok', 'Jarang Digunakan': 'rare', 'Tidak Digunakan': 'no', 'Butuh Update': 'up', 'Dinonaktifkan': 'off' };
+  const OFTEN = 'Sering Digunakan';
+  const INACTIVE = 'Dinonaktifkan';
+  const isUsed = (s) => s === OFTEN || s === 'Jarang Digunakan' || s === 'Digunakan';
+  const counted = (s) => s !== INACTIVE;
 
   /* ================= Tab halaman ================= */
   function showTab(name) {
@@ -31,7 +34,7 @@
   let currentDiv = null;
 
   (R.oldUpdates || []).forEach((u) => { if (byId.has(String(u.module_id))) changes.set(String(u.module_id), { status: u.status, notes: u.notes || '' }); });
-  (R.oldNew || []).forEach((n) => newMods.push({ key: ++newKey, division_id: String(n.division_id), menu: n.menu || '', name: n.name || '', status: n.status || USED, notes: n.notes || '' }));
+  (R.oldNew || []).forEach((n) => newMods.push({ key: ++newKey, division_id: String(n.division_id), menu: n.menu || '', name: n.name || '', status: n.status || OFTEN, notes: n.notes || '' }));
 
   const statusOf = (m) => (changes.get(String(m.id))?.status) ?? m.status;
   const divName = (id) => (divisions.find((d) => String(d.id) === String(id)) || {}).name || '';
@@ -39,11 +42,12 @@
   function stats(divId) {
     const mods = modules.filter((m) => divId == null || String(m.division_id) === String(divId));
     const news = newMods.filter((n) => divId == null || String(n.division_id) === String(divId));
-    const kept = mods.filter((m) => !deletes.has(String(m.id)));
-    const before = { used: mods.filter((m) => m.status === USED).length, total: mods.length };
+    const kept = mods.filter((m) => !deletes.has(String(m.id)) && counted(statusOf(m)));
+    const newKept = news.filter((n) => counted(n.status));
+    const before = { used: mods.filter((m) => isUsed(m.status)).length, total: mods.filter((m) => counted(m.status)).length };
     const after = {
-      used: kept.filter((m) => statusOf(m) === USED).length + news.filter((n) => n.status === USED).length,
-      total: kept.length + news.length,
+      used: kept.filter((m) => isUsed(statusOf(m))).length + newKept.filter((n) => isUsed(n.status)).length,
+      total: kept.length + newKept.length,
     };
     const pct = (x) => (x.total ? Math.round((x.used / x.total) * 1000) / 10 : 0);
     const changed = mods.filter((m) => changes.has(String(m.id)) || deletes.has(String(m.id))).length + news.length;
@@ -71,7 +75,7 @@
     const d = st.pctAfter - st.pctBefore;
     $('#audit-head').innerHTML = `
       <div><h3>${esc(divName(currentDiv))}</h3>
-        <small>${st.after.total} modul${mods.some((m) => deletes.has(String(m.id))) ? ` <span class="st-pill del">${mods.filter((m) => deletes.has(String(m.id))).length} akan dihapus</span>` : ''} · <span class="st-pill ok">${count(USED)} Digunakan</span> <span class="st-pill no">${count('Tidak Digunakan')} Tidak Digunakan</span> <span class="st-pill up">${count('Butuh Update')} Butuh Update</span></small></div>
+        <small>${st.after.total} modul aktif${mods.some((m) => deletes.has(String(m.id))) ? ` <span class="st-pill del">${mods.filter((m) => deletes.has(String(m.id))).length} akan dihapus</span>` : ''} · <span class="st-pill ok">${count(OFTEN)} Sering</span> <span class="st-pill rare">${count('Jarang Digunakan')} Jarang</span> <span class="st-pill no">${count('Tidak Digunakan')} Tidak Digunakan</span> <span class="st-pill up">${count('Butuh Update')} Butuh Update</span>${count(INACTIVE) ? ` <span class="st-pill off">${count(INACTIVE)} Dinonaktifkan</span>` : ''}</small></div>
       <div class="ah-pct">${pf(st.pctBefore)}%${st.changed ? ` → <b>${pf(st.pctAfter)}%</b> <em class="${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${sg(d)}</em>` : ''}</div>`;
     $('#newmod-div').textContent = divName(currentDiv);
     const menus = [...new Set(mods.map((m) => m.menu))].sort();
@@ -106,7 +110,7 @@
     const modHtml = rows.map((m) => {
       const ch = changes.get(String(m.id));
       const del = deletes.has(String(m.id));
-      return `<tr class="${del ? 'is-deleted' : ch ? 'is-changed' : ''}" data-id="${m.id}">
+      return `<tr class="${del ? 'is-deleted' : ch ? 'is-changed' : statusOf(m) === INACTIVE ? 'is-off' : ''}" data-id="${m.id}">
         <td><span class="menu-pill">${esc(m.menu)}</span></td>
         <td class="mod-name">${esc(m.name)}</td>
         <td><span class="st-pill ${cls[m.status] || 'no'}">${esc(m.status)}</span></td>

@@ -42,8 +42,8 @@
     <div class="hero-grid">
       <div class="gauge" style="--p:{{ $total['pct'] }}"><div><b>{{ number_format($total['pct'],1,',','.') }}%</b><span>modul digunakan</span></div></div>
       <div class="kpis">
-        <div class="kpi"><b>{{ $total['total'] }}</b><span>Total Modul</span></div>
-        <div class="kpi ok"><b>{{ $total['used'] }}</b><span>Digunakan</span></div>
+        <div class="kpi"><b>{{ $total['total'] }}</b><span>Total Modul Aktif</span>@if($total['inactive'])<small>{{ $total['inactive'] }} dinonaktifkan, tidak dihitung</small>@endif</div>
+        <div class="kpi ok"><b>{{ $total['used'] }}</b><span>Digunakan</span><small>{{ $total['often'] }} sering · {{ $total['rarely'] }} jarang</small></div>
         <div class="kpi no"><b>{{ $total['unused'] }}</b><span>Tidak Digunakan</span></div>
         <div class="kpi up"><b>{{ $total['update'] }}</b><span>Butuh Update</span></div>
       </div>
@@ -125,18 +125,19 @@
   <div class="wrap">
     <p class="eyebrow">Perbandingan Divisi</p>
     <h2>Tingkat penggunaan modul per divisi</h2>
-    <div class="legend"><i class="c-ok"></i>&nbsp;&nbsp;Digunakan <i class="c-no"></i>&nbsp;&nbsp;Tidak digunakan <i class="c-up"></i>&nbsp;&nbsp;Butuh update</div>
+    <div class="legend"><i class="c-ok"></i>&nbsp;&nbsp;Sering digunakan <i class="c-rare"></i>&nbsp;&nbsp;Jarang digunakan <i class="c-no"></i>&nbsp;&nbsp;Tidak digunakan <i class="c-up"></i>&nbsp;&nbsp;Butuh update</div>
     <div class="rank">
       @foreach($divisi as $d)
       @php
         $den = $d['total'] > 0 ? $d['total'] : 1;
-        $okPct = $d['total'] > 0 ? ($d['used'] / $den) * 100 : 0;
+        $okPct = $d['total'] > 0 ? ($d['often'] / $den) * 100 : 0;
+        $rarePct = $d['total'] > 0 ? ($d['rarely'] / $den) * 100 : 0;
         $upPct = $d['total'] > 0 ? ($d['update'] / $den) * 100 : 0;
         $noPct = $d['total'] > 0 ? ($d['unused'] / $den) * 100 : 0;
       @endphp
       <button class="row" data-div="{{ $d['name'] }}">
         <span class="nm">{{ $d['name'] }}</span>
-        <span class="bar"><i class="c-ok" style="width:{{ $okPct }}%"></i><i class="c-up" style="width:{{ $upPct }}%"></i><i class="c-no" style="width:{{ $noPct }}%"></i></span>
+        <span class="bar"><i class="c-ok" style="width:{{ $okPct }}%"></i><i class="c-rare" style="width:{{ $rarePct }}%"></i><i class="c-up" style="width:{{ $upPct }}%"></i><i class="c-no" style="width:{{ $noPct }}%"></i></span>
         <span class="pc {{ $d['pct']>=75?'g':($d['pct']>=50?'a':'r') }}">{{ number_format($d['pct'],1,',','.') }}%</span>
         <span class="ct">{{ $d['used'] }}/{{ $d['total'] }}</span>
       </button>

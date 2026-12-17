@@ -21,8 +21,10 @@
   }
 
   function statusClass(status) {
-    if (status === 'Digunakan') return 'st-ok';
+    if (status === 'Sering Digunakan' || status === 'Digunakan') return 'st-ok';
+    if (status === 'Jarang Digunakan') return 'st-rare';
     if (status === 'Butuh Update') return 'st-up';
+    if (status === 'Dinonaktifkan') return 'st-off';
     return 'st-no';
   }
 
@@ -140,6 +142,8 @@
     setText('kpi-pct', formatPct(t.pct));
     setText('kpi-unused', t.unused);
     setText('kpi-update', t.update);
+    setText('kpi-split', `${t.often} sering · ${t.rarely} jarang`);
+    setText('kpi-inactive', t.inactive ? `${t.inactive} dinonaktifkan` : '');
     setText('sidebar-all-total', t.total);
 
     (dashboard.divisi || []).forEach((d) => {
@@ -155,7 +159,7 @@
       if (cfg.activeDivisionId && Number(cfg.activeDivisionId) === Number(d.id)) {
         const sumEl = document.getElementById('active-div-summary');
         if (sumEl) {
-          sumEl.innerHTML = `${d.total} modul · <b>${d.used} digunakan</b> (${formatPct(d.pct)}) · ${d.unused} tidak digunakan · ${d.update} butuh update`;
+          sumEl.innerHTML = `${d.total} modul · <b>${d.used} digunakan</b> (${formatPct(d.pct)}; ${d.often} sering, ${d.rarely} jarang) · ${d.unused} tidak digunakan · ${d.update} butuh update${d.inactive ? ` · ${d.inactive} dinonaktifkan` : ''}`;
         }
         const barEl = document.getElementById('active-div-bar');
         if (barEl) {

@@ -2,8 +2,9 @@
   const D = window.ASRI, $ = (s) => document.querySelector(s);
   const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
   const slides = [...document.querySelectorAll('.slide')], dots = $('#dots');
-  const cls = { 'Digunakan': 'ok', 'Tidak Digunakan': 'no', 'Butuh Update': 'up', 'Dihapus': 'del' };
-  const statuses = ['Digunakan', 'Tidak Digunakan', 'Butuh Update'];
+  const cls = { 'Sering Digunakan': 'ok', 'Digunakan': 'ok', 'Jarang Digunakan': 'rare', 'Tidak Digunakan': 'no', 'Butuh Update': 'up', 'Dinonaktifkan': 'off', 'Dihapus': 'del' };
+  const statuses = ['Sering Digunakan', 'Jarang Digunakan', 'Tidak Digunakan', 'Butuh Update', 'Dinonaktifkan'];
+  const isUsed = s => s === 'Sering Digunakan' || s === 'Jarang Digunakan' || s === 'Digunakan';
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const pf = n => Number(n).toLocaleString('id-ID', { maximumFractionDigits: 1 });
 
@@ -37,7 +38,7 @@
   function renderEditor(d, menus) {
     if (!D.auth || !editorState) return '';
     const isEdit = editorState.mode === 'edit';
-    const item = isEdit ? editorState.item : { menu: menus[0]?.menu || '', name: '', status: 'Digunakan', notes: '' };
+    const item = isEdit ? editorState.item : { menu: menus[0]?.menu || '', name: '', status: 'Sering Digunakan', notes: '' };
     const menuOptions = menus.map(m => `<option value="${esc(m.menu)}">`).join('');
 
     return `
@@ -92,9 +93,10 @@
     `;
 
     const menusHtml = menus.length ? menus.map(m => {
-      const u = m.items.filter(i => i.status === 'Digunakan').length;
-      const p = m.items.length > 0 ? (u / m.items.length) * 100 : 0;
-      return `<div class="menu"><div class="mh"><b>${esc(m.menu)}</b><span>${u}/${m.items.length} digunakan</span></div>
+      const counted = m.items.filter(i => i.status !== 'Dinonaktifkan');
+      const u = counted.filter(i => isUsed(i.status)).length;
+      const p = counted.length > 0 ? (u / counted.length) * 100 : 0;
+      return `<div class="menu"><div class="mh"><b>${esc(m.menu)}</b><span>${u}/${counted.length} digunakan</span></div>
         <div class="mini"><i style="width:${p}%"></i></div>
         <div class="chips">${m.items.map(i => {
           const content = `${esc(i.name)}${i.notes ? `<small>${esc(i.notes)}</small>` : ''}`;
@@ -106,7 +108,7 @@
     }).join('') : `<p class="sub" style="margin-top:12px">Belum ada modul pada divisi ini.</p>`;
 
     $('#mbody').innerHTML = `<p class="eyebrow">Detail Divisi</p><h2>${esc(name)}</h2>
-      <p class="sub">${d.total} modul · <b class="g">${d.used} digunakan</b> · <b class="r">${d.unused} tidak digunakan</b>${d.update ? ` · <b class="a">${d.update} butuh update</b>` : ''} · ${pf(d.pct)}%</p>
+      <p class="sub">${d.total} modul · <b class="g">${d.used} digunakan</b> (${d.often || 0} sering · ${d.rarely || 0} jarang) · <b class="r">${d.unused} tidak digunakan</b>${d.update ? ` · <b class="a">${d.update} butuh update</b>` : ''}${d.inactive ? ` · <span class="muted">${d.inactive} dinonaktifkan (tidak dihitung)</span>` : ''} · ${pf(d.pct)}%</p>
       ${actionsHtml}
       <div class="menus">${menusHtml}</div>`;
 
@@ -152,7 +154,7 @@
           division_id: d.id,
           menu: String(fd.get('menu') || '').trim(),
           name: String(fd.get('name') || '').trim(),
-          status: String(fd.get('status') || 'Digunakan'),
+          status: String(fd.get('status') || 'Sering Digunakan'),
           notes: String(fd.get('notes') || '').trim(),
         };
 

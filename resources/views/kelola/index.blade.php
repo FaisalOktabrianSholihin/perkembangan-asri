@@ -29,8 +29,8 @@
 
   <section class="kpi-strip" aria-label="Ringkasan keseluruhan">
     <div class="kpi-box">
-      <small>Total Modul</small>
-      <strong id="kpi-total">{{ $total['total'] }}</strong>
+      <small>Total Modul Aktif</small>
+      <strong><span id="kpi-total">{{ $total['total'] }}</span> <span class="subpct" style="color:var(--mut)" id="kpi-inactive">{{ $total['inactive'] ? $total['inactive'].' dinonaktifkan' : '' }}</span></strong>
     </div>
     <div class="kpi-box ok">
       <small>Digunakan</small>
@@ -38,6 +38,7 @@
         <span id="kpi-used">{{ $total['used'] }}</span>
         <span class="subpct" id="kpi-pct">{{ number_format($total['pct'], 1, ',', '.') }}%</span>
       </strong>
+      <span class="kpi-sub" id="kpi-split">{{ $total['often'] }} sering · {{ $total['rarely'] }} jarang</span>
     </div>
     <div class="kpi-box no">
       <small>Tidak Digunakan</small>
@@ -90,9 +91,9 @@
             @endphp
             <p class="panel-sub" id="active-div-summary">
               {{ $activeDivision['total'] }} modul ·
-              <b>{{ $activeDivision['used'] }} digunakan</b> ({{ number_format($activeDivision['pct'], 1, ',', '.') }}%) ·
+              <b>{{ $activeDivision['used'] }} digunakan</b> ({{ number_format($activeDivision['pct'], 1, ',', '.') }}%; {{ $activeDivision['often'] }} sering, {{ $activeDivision['rarely'] }} jarang) ·
               {{ $activeDivision['unused'] }} tidak digunakan ·
-              {{ $activeDivision['update'] }} butuh update
+              {{ $activeDivision['update'] }} butuh update{{ $activeDivision['inactive'] ? ' · '.$activeDivision['inactive'].' dinonaktifkan' : '' }}
             </p>
             <div class="progress-track" id="active-div-bar">
               <i class="p-ok" style="width:{{ $okW }}%"></i>
@@ -165,7 +166,7 @@
             @forelse($modules as $mod)
               @php
                 $stVal = $mod->status instanceof \App\Enums\ModuleStatus ? $mod->status->value : (string) $mod->status;
-                $stCls = $stVal === 'Digunakan' ? 'st-ok' : ($stVal === 'Butuh Update' ? 'st-up' : 'st-no');
+                $stCls = 'st-'.\App\Enums\ModuleStatus::cssClass($stVal);
               @endphp
               <tr data-module-row="{{ $mod->id }}">
                 <td>{{ $loop->iteration }}</td>

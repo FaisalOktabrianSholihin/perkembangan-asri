@@ -40,12 +40,18 @@ class AsriDataService
         $wmsCount = 0;
 
         $totalUsed = 0;
+        $totalOften = 0;
+        $totalRarely = 0;
+        $totalInactive = 0;
         $totalUnused = 0;
         $totalUpdate = 0;
         $totalAll = 0;
 
         foreach ($divisions as $division) {
             $used = 0;
+            $often = 0;
+            $rarely = 0;
+            $inactive = 0;
             $unused = 0;
             $update = 0;
             $menuGroups = [];
@@ -57,8 +63,14 @@ class AsriDataService
                 $notes = (string) ($module->notes ?? '');
                 $lowerNotes = mb_strtolower($notes);
 
-                if ($status === ModuleStatus::Used->value) {
+                if ($status === ModuleStatus::RarelyUsed->value) {
                     $used++;
+                    $rarely++;
+                } elseif (ModuleStatus::isUsed($status)) {
+                    $used++;
+                    $often++;
+                } elseif ($status === ModuleStatus::Inactive->value) {
+                    $inactive++;
                 } elseif ($status === ModuleStatus::Unused->value) {
                     $unused++;
                 } elseif ($status === ModuleStatus::NeedsUpdate->value) {
@@ -107,8 +119,11 @@ class AsriDataService
                 'id' => $division->id,
                 'name' => $division->name,
                 'used' => $used,
+                'often' => $often,
+                'rarely' => $rarely,
                 'unused' => $unused,
                 'update' => $update,
+                'inactive' => $inactive,
                 'total' => $count,
                 'pct' => $pct,
             ];
@@ -116,6 +131,9 @@ class AsriDataService
             $modulesByDivision[$division->name] = array_values($menuGroups);
 
             $totalUsed += $used;
+            $totalOften += $often;
+            $totalRarely += $rarely;
+            $totalInactive += $inactive;
             $totalUnused += $unused;
             $totalUpdate += $update;
             $totalAll += $count;
@@ -141,8 +159,11 @@ class AsriDataService
             'total' => [
                 'name' => 'TOTAL KESELURUHAN',
                 'used' => $totalUsed,
+                'often' => $totalOften,
+                'rarely' => $totalRarely,
                 'unused' => $totalUnused,
                 'update' => $totalUpdate,
+                'inactive' => $totalInactive,
                 'total' => $totalAll,
                 'pct' => $totalPct,
             ],

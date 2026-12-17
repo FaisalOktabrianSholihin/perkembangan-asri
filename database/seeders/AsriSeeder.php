@@ -46,7 +46,7 @@ class AsriSeeder extends Seeder
                         'division_id' => $division->id,
                         'menu' => $menuName,
                         'name' => (string) ($item[0] ?? '(tanpa nama)'),
-                        'status' => (string) ($item[1] ?? 'Digunakan'),
+                        'status' => ($s = (string) ($item[1] ?? 'Sering Digunakan')) === 'Digunakan' ? 'Sering Digunakan' : $s,
                         'notes' => isset($item[2]) && $item[2] !== '' ? (string) $item[2] : null,
                         'sort_order' => $moduleOrder++,
                         'created_at' => $now,

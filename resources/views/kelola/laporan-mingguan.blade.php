@@ -13,7 +13,7 @@
   $s = $timeline['summary'];
   $fmt = fn ($n) => number_format((float) $n, 1, ',', '.');
   $sign = fn ($n) => ($n > 0 ? '+' : '').number_format((float) $n, 1, ',', '.');
-  $stCls = ['Digunakan' => 'ok', 'Tidak Digunakan' => 'no', 'Butuh Update' => 'up', 'Baru' => 'new', 'Dihapus' => 'del'];
+  $stCls = ['Sering Digunakan' => 'ok', 'Digunakan' => 'ok', 'Jarang Digunakan' => 'rare', 'Tidak Digunakan' => 'no', 'Butuh Update' => 'up', 'Dinonaktifkan' => 'off', 'Baru' => 'new', 'Dihapus' => 'del'];
 @endphp
 @include('partials.kelola-nav', ['active' => 'laporan', 'subtitle' => 'Laporan Mingguan & Audit Modul'])
 
@@ -88,7 +88,7 @@
     <section class="content-panel step">
       <div class="step-head">
         <span class="step-no">2</span>
-        <div><h2>Audit Modul per Divisi</h2><p class="panel-sub">Pilih divisi, lalu ubah status modul langsung di tabel (baris kuning). Klik 🗑 untuk menghapus modul yang tidak dipakai lagi (baris merah) — persentase otomatis menyesuaikan. Bisa pindah divisi, perubahan tidak hilang.</p></div>
+        <div><h2>Audit Modul per Divisi</h2><p class="panel-sub">Pilih divisi, lalu ubah status modul langsung di tabel (baris kuning). Status <b>Dinonaktifkan</b> = modul tetap tercatat tapi tidak ikut dihitung; klik 🗑 untuk menghapus permanen (baris merah). Keduanya membuat persentase otomatis menyesuaikan. Bisa pindah divisi, perubahan tidak hilang.</p></div>
       </div>
 
       <div class="audit">

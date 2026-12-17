@@ -274,8 +274,8 @@ class ProgressReportService
 
         $promotedModules = $reports
             ->flatMap(static fn (ProgressReport $report) => $report->items)
-            ->filter(static fn ($item): bool => $item->new_status === ModuleStatus::Used->value
-                && $item->old_status !== ModuleStatus::Used->value)
+            ->filter(static fn ($item): bool => ModuleStatus::isUsed($item->new_status)
+                && ! ModuleStatus::isUsed($item->old_status))
             ->count();
 
         $weekly = collect($points)->where('is_baseline', false);
@@ -353,6 +353,9 @@ class ProgressReportService
             'division_stats' => $data['divisi']->map(static fn (array $division): array => [
                 'name' => $division['name'],
                 'used' => $division['used'],
+                'often' => $division['often'],
+                'rarely' => $division['rarely'],
+                'inactive' => $division['inactive'],
                 'unused' => $division['unused'],
                 'update' => $division['update'],
                 'total' => $division['total'],

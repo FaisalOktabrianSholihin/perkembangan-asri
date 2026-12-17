@@ -42,8 +42,8 @@ tr,.blk{break-inside:avoid}.dv{break-before:page}.dv:first-of-type{break-before:
 
   <h2>Ringkasan Keseluruhan</h2>
   <div class="kpi">
-    <div><b>{{ $total['total'] }}</b><span>Total Modul</span></div>
-    <div><b>{{ $total['used'] }} ({{ number_format($total['pct'],1,',','.') }}%)</b><span>Digunakan</span></div>
+    <div><b>{{ $total['total'] }}</b><span>Total Modul Aktif{{ $total['inactive'] ? ' (+'.$total['inactive'].' dinonaktifkan)' : '' }}</span></div>
+    <div><b>{{ $total['used'] }} ({{ number_format($total['pct'],1,',','.') }}%)</b><span>Digunakan · {{ $total['often'] }} sering, {{ $total['rarely'] }} jarang</span></div>
     <div><b>{{ $total['unused'] }}</b><span>Tidak Digunakan</span></div>
     <div><b>{{ $total['update'] }}</b><span>Butuh Update</span></div>
   </div>
@@ -70,9 +70,9 @@ tr,.blk{break-inside:avoid}.dv{break-before:page}.dv:first-of-type{break-before:
 
   @unless($pilih)
   <h2>Perbandingan Divisi</h2>
-  <table><tr><th>#</th><th>Divisi</th><th class="n">Digunakan</th><th class="n">Tidak</th><th class="n">Update</th><th class="n">Total</th><th>% Digunakan</th></tr>
+  <table><tr><th>#</th><th>Divisi</th><th class="n">Digunakan (S/J)</th><th class="n">Tidak</th><th class="n">Update</th><th class="n">Total</th><th>% Digunakan</th></tr>
   @foreach($divisi as $d)
-  <tr><td>{{ $loop->iteration }}</td><td><b>{{ $d['name'] }}</b></td><td class="n">{{ $d['used'] }}</td><td class="n">{{ $d['unused'] }}</td><td class="n">{{ $d['update'] }}</td><td class="n">{{ $d['total'] }}</td>
+  <tr><td>{{ $loop->iteration }}</td><td><b>{{ $d['name'] }}</b></td><td class="n">{{ $d['used'] }} <small>({{ $d['often'] }}/{{ $d['rarely'] }})</small></td><td class="n">{{ $d['unused'] }}</td><td class="n">{{ $d['update'] }}</td><td class="n">{{ $d['total'] }}</td>
   <td><span class="pb"><i style="width:{{ $d['pct'] }}%"></i></span>{{ number_format($d['pct'],1,',','.') }}%</td></tr>
   @endforeach
   <tr><td></td><td><b>TOTAL</b></td><td class="n"><b>{{ $total['used'] }}</b></td><td class="n"><b>{{ $total['unused'] }}</b></td><td class="n"><b>{{ $total['update'] }}</b></td><td class="n"><b>{{ $total['total'] }}</b></td><td><b>{{ number_format($total['pct'],1,',','.') }}%</b></td></tr></table>
@@ -94,31 +94,32 @@ tr,.blk{break-inside:avoid}.dv{break-before:page}.dv:first-of-type{break-before:
     <h2>Divisi {{ $d['name'] }} — {{ number_format($d['pct'],1,',','.') }}% digunakan ({{ $d['used'] }} dari {{ $d['total'] }} modul)</h2>
     @php $divMenus = $modules[$d['name']] ?? []; @endphp
     @if(count($divMenus))
-    <table><tr><th>Menu / Sistem Utama</th><th class="n">Digunakan</th><th class="n">Tidak</th><th class="n">Update</th><th class="n">Total</th><th>% Digunakan</th></tr>
+    <table><tr><th>Menu / Sistem Utama</th><th class="n">Sering</th><th class="n">Jarang</th><th class="n">Tidak</th><th class="n">Update</th><th class="n">Total</th><th>% Digunakan</th></tr>
     @foreach($divMenus as $m)
       @php
-        $it = collect($m['items']);
+        $it = collect($m['items'])->filter(fn ($i) => \App\Enums\ModuleStatus::isCounted($i['status']));
         $cnt = $it->count();
-        $u = $it->where('status', 'Digunakan')->count();
+        $u = $it->filter(fn ($i) => \App\Enums\ModuleStatus::isUsed($i['status']))->count();
+        $uJarang = $it->where('status', 'Jarang Digunakan')->count();
         $pctMenu = $cnt > 0 ? ($u / $cnt) * 100 : 0;
       @endphp
-      <tr><td>{{ $m['menu'] }}</td><td class="n ok">{{ $u }}</td><td class="n no">{{ $it->where('status', 'Tidak Digunakan')->count() }}</td><td class="n up">{{ $it->where('status', 'Butuh Update')->count() }}</td><td class="n">{{ $cnt }}</td>
+      <tr><td>{{ $m['menu'] }}</td><td class="n ok">{{ $u - $uJarang }}</td><td class="n ok">{{ $uJarang }}</td><td class="n no">{{ $it->where('status', 'Tidak Digunakan')->count() }}</td><td class="n up">{{ $it->where('status', 'Butuh Update')->count() }}</td><td class="n">{{ $cnt }}</td>
       <td><span class="pb"><i style="width:{{ $pctMenu }}%"></i></span>{{ number_format($pctMenu,0) }}%</td></tr>
     @endforeach</table>
     @php
       $rows = collect($divMenus)->flatMap(fn($m) => collect($m['items'])->map(fn($i) => [$m['menu'], $i['name'], $i['status'], $i['notes']]))
-              ->filter(fn($r) => $r[2] === 'Butuh Update' || ($lengkap && $r[2] === 'Tidak Digunakan'));
+              ->filter(fn($r) => in_array($r[2], ['Butuh Update', 'Dinonaktifkan', 'Jarang Digunakan'], true) || ($lengkap && $r[2] === 'Tidak Digunakan'));
     @endphp
     @if($rows->count())
     <table style="margin-top:8px"><tr><th>Menu</th><th>Modul</th><th>Status</th><th>Keterangan</th></tr>
-    @foreach($rows as $r)<tr><td>{{ $r[0] }}</td><td>{{ $r[1] }}</td><td class="{{ $r[2]==='Butuh Update'?'up':'no' }}">{{ $r[2] }}</td><td>{{ $r[3] }}</td></tr>@endforeach</table>
+    @foreach($rows as $r)<tr><td>{{ $r[0] }}</td><td>{{ $r[1] }}</td><td class="{{ $r[2]==='Butuh Update'?'up':($r[2]==='Jarang Digunakan'?'ok':'no') }}">{{ $r[2] }}</td><td>{{ $r[3] }}</td></tr>@endforeach</table>
     @endif
     @else
     <p style="color:#64748b">Belum ada modul terdaftar pada divisi ini.</p>
     @endif
   </section>
   @endforeach
-  <p class="foot">Sumber data: Database ASRI (basis awal ASRI.xlsx — Ringkasan Modul per Divisi &amp; Master Data Modul).</p>
+  <p class="foot">Persentase = (Sering + Jarang Digunakan) ÷ modul aktif. Modul berstatus Dinonaktifkan tidak dihitung. Sumber data: Database ASRI (basis awal ASRI.xlsx — Ringkasan Modul per Divisi &amp; Master Data Modul).</p>
 </div>
 </body>
 </html>
